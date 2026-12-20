@@ -33,46 +33,26 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Download ffmpeg (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
+      # ffmpeg comes from the imageio-ffmpeg package on PyPI (has mp3 support on every
+      # platform), so the build no longer depends on a download website.
+      - name: Get ffmpeg
+        shell: bash
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ff.zip
-          Expand-Archive ff.zip -DestinationPath ff -Force
-          $bin = (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
-          Copy-Item "$bin\ffmpeg.exe" .
-          Copy-Item "$bin\ffprobe.exe" .
-
-      - name: Download ffmpeg (Mac Intel)
-        if: runner.os == 'macOS' && matrix.name == 'Mac-Intel'
-        run: |
-          curl -L -o ffmpeg.zip https://evermeet.cx/ffmpeg/getrelease/zip
-          curl -L -o ffprobe.zip https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip
-          unzip -o ffmpeg.zip
-          unzip -o ffprobe.zip
-          chmod +x ffmpeg ffprobe
-
-      - name: Download ffmpeg (Mac Apple Silicon)
-        if: runner.os == 'macOS' && matrix.name == 'Mac-AppleSilicon'
-        run: |
-          curl -L -o ffmpeg.zip https://www.osxexperts.net/ffmpeg7arm.zip
-          curl -L -o ffprobe.zip https://www.osxexperts.net/ffprobe7arm.zip
-          unzip -o ffmpeg.zip
-          unzip -o ffprobe.zip
-          chmod +x ffmpeg ffprobe
+          python -c "import imageio_ffmpeg, shutil, os; dst = 'ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'; shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), dst); print('ffmpeg ->', dst)"
+          if [ "$RUNNER_OS" != "Windows" ]; then chmod +x ffmpeg; fi
 
       - name: Build Windows program
         if: runner.os == 'Windows'
         run: >
-          pyinstaller --onefile --windowed --name AudioPlayer
-          --add-binary "ffmpeg.exe;." --add-binary "ffprobe.exe;."
+          pyinstaller --noconfirm --onefile --windowed --name AudioPlayer
+          --icon icon.ico --add-data "icon.png;." --add-binary "ffmpeg.exe;."
           audio_player.py
 
       - name: Build Mac program
         if: runner.os == 'macOS'
         run: >
-          pyinstaller --windowed --name AudioPlayer
-          --add-binary "ffmpeg:." --add-binary "ffprobe:."
+          pyinstaller --noconfirm --windowed --name AudioPlayer
+          --icon icon.png --add-data "icon.png:." --add-binary "ffmpeg:."
           audio_player.py
 
       - name: Package Windows file
