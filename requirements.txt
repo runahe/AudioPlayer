@@ -1,2 +1,5 @@
 pygame
+tkinterdnd2
 pyinstaller
+pillow
+imageio-ffmpeg
